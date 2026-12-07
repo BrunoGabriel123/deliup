@@ -71,10 +71,17 @@ export function CheckoutScreen() {
         method: "POST",
         idempotencyKey: checkoutIdempotencyKey(),
         body: {
+          restaurantId: cart.restaurantId,
           addressId: fulfillment === "delivery" ? addressId || null : null,
           fulfillment,
           paymentMethod: "simulated",
           couponCode: cart.couponCode ?? undefined,
+          items: cart.items.map((item) => ({
+            productId: item.productId,
+            quantity: item.quantity,
+            note: item.note,
+            modifiers: item.modifiers.map((modifier) => ({ groupId: modifier.groupId, optionId: modifier.optionId })),
+          })),
         },
       });
       setOrderId(result.order.id);

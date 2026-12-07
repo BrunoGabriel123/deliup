@@ -353,8 +353,17 @@ export class ApiController {
   }
 
   @Put('merchant/schedule')
-  replaceSchedule(@Req() req: Request, @Body() body: { days: Array<{ weekday: string | number; closed: boolean; intervals: Array<{ start: string; end: string }> }> }) {
-    return this.catalog.replaceSchedule(req.user!.id, restaurantHeader(req), body.days);
+  replaceSchedule(
+    @Req() req: Request,
+    @Body() body: { days: Array<{ weekday: string | number; closed: boolean; intervals: Array<{ start: string; end: string }> }> },
+  ) {
+    const labels = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+    const rows = body.days.flatMap((day) => {
+      const weekday = typeof day.weekday === 'number' ? day.weekday : labels.indexOf(day.weekday);
+      if (day.closed || weekday < 0) return [];
+      return day.intervals.map((interval) => ({ weekday, openTime: interval.start, closeTime: interval.end }));
+    });
+    return this.catalog.replaceSchedule(req.user!.id, restaurantHeader(req), rows);
   }
 
   @Get('merchant/zones')
@@ -403,18 +412,21 @@ export class ApiController {
   }
 
   @Get('merchant/members')
-  members(@Req() req: Request) {
-    return this.identity.listMembers(req.user!.id, requiredRestaurant(req));
+  async members(@Req() req: Request) {
+    const { restaurant } = await this.identity.restaurantFromHeader(req.user!.id, restaurantHeader(req));
+    return this.identity.listMembers(req.user!.id, restaurant.id);
   }
 
   @Post('merchant/members')
-  invite(@Req() req: Request, @Body() body: { email: string; role: string }) {
-    return this.identity.inviteMember(req.user!.id, requiredRestaurant(req), body.email, body.role, req.ip);
+  async invite(@Req() req: Request, @Body() body: { email: string; role: string }) {
+    const { restaurant } = await this.identity.restaurantFromHeader(req.user!.id, restaurantHeader(req), 'team.manage');
+    return this.identity.inviteMember(req.user!.id, restaurant.id, body.email, body.role, req.ip);
   }
 
   @Patch('merchant/members/:id')
-  memberStatus(@Req() req: Request, @Param('id') id: string, @Body() body: { status: string }) {
-    return this.identity.updateMemberStatus(req.user!.id, requiredRestaurant(req), id, body.status);
+  async memberStatus(@Req() req: Request, @Param('id') id: string, @Body() body: { status: string }) {
+    const { restaurant } = await this.identity.restaurantFromHeader(req.user!.id, restaurantHeader(req), 'team.manage');
+    return this.identity.updateMemberStatus(req.user!.id, restaurant.id, id, body.status);
   }
 
   @Get('merchant/analytics/overview')
@@ -557,12 +569,6 @@ export class ApiController {
 
 function restaurantHeader(req: Request): string | undefined {
   return req.header('x-restaurant-id') || undefined;
-}
-
-function requiredRestaurant(req: Request): string {
-  const id = restaurantHeader(req);
-  if (!id) throw new DomainError('RESTAURANT_REQUIRED', 'Informe o restaurante.');
-  return id;
 }
 
 interface AddressBody {

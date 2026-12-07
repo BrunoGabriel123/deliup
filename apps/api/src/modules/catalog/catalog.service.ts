@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DomainError, isRestaurantOpen, normalizePostalCode } from '@deliup/domain';
-import { hmacSha256, uuidv7 } from '@deliup/utils';
+import { hmacSha256, safeEqual, uuidv7 } from '@deliup/utils';
 import { IdentityService } from '../identity/identity.service';
 import { PrismaService } from '../../infrastructure/prisma.service';
 import { Inject } from '@nestjs/common';
@@ -464,7 +464,7 @@ export class CatalogService {
       throw new DomainError('NOT_FOUND', 'Mídia não encontrada.');
     }
     const expected = hmacSha256(this.env.COOKIE_SECRET, `${assetId}.${exp}`);
-    if (expected.length !== sig.length || expected !== sig) {
+    if (!safeEqual(expected, sig)) {
       throw new DomainError('NOT_FOUND', 'Mídia não encontrada.');
     }
     const asset = await this.prisma.db.fileAsset.findUnique({ where: { id: assetId } });

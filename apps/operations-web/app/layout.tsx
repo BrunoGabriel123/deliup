@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
-import { themeBootstrap } from "@deliup/ui";
+import { themeBootstrap } from "@deliup/ui/theme-script";
 import { Providers } from "@/components/providers";
 import "./globals.css";
 

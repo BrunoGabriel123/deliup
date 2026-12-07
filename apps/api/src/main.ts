@@ -12,7 +12,7 @@ import { ENV } from './env.token';
 import type { AppEnv } from '@deliup/config';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, { logger: new Logger() });
+  const app = await NestFactory.create(AppModule, { logger: new Logger(), rawBody: true });
   const env = app.get<AppEnv>(ENV);
   app.use(requestIdMiddleware);
   app.use(helmet());

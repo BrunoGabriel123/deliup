@@ -2,6 +2,12 @@
   "name": "@deliup/api",
   "version": "0.1.0",
   "private": true,
+  "exports": {
+    "./jobs": {
+      "types": "./dist/infrastructure/jobs.d.ts",
+      "default": "./dist/infrastructure/jobs.js"
+    }
+  },
   "scripts": {
     "dev": "nest start --watch",
     "build": "nest build",

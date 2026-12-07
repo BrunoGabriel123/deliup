@@ -1,7 +1,5 @@
 "use client";
 
-"use client";
-
 import { useEffect, useState } from "react";
 
 const COOKIE = "deliup_theme";
@@ -20,10 +18,6 @@ export function applyTheme(theme: "light" | "dark" | "system") {
   document.documentElement.classList.toggle("dark", resolved === "dark");
   document.cookie = `${COOKIE}=${theme}; Path=/; Max-Age=31536000; SameSite=Lax`;
   return resolved;
-}
-
-export function themeBootstrap(defaultTheme: "light" | "system") {
-  return `(function(){try{var m=document.cookie.match(/(?:^|; )deliup_theme=([^;]+)/);var t=m?decodeURIComponent(m[1]):"${defaultTheme}";if(t==="system"){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}document.documentElement.classList.toggle("dark", t==="dark")}catch(e){}})();`;
 }
 
 export function useTheme(defaultTheme: "light" | "system" = "light") {
