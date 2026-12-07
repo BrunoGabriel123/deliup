@@ -5,11 +5,13 @@ export default tseslint.config(
   {
     ignores: [
       '**/dist/**',
+      '**/.next/**',
       '**/generated/**',
       '**/node_modules/**',
       '**/.local/**',
       '**/coverage/**',
       '**/.turbo/**',
+      '**/*.cjs',
     ],
   },
   eslint.configs.recommended,

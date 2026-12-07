@@ -1,4 +1,5 @@
 dist
+.next
 coverage
 .turbo
 .local

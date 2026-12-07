@@ -1,6 +1,8 @@
 # Deliup
 
-Backend do Deliup: monólito modular NestJS, worker BullMQ e PostgreSQL. Os aplicativos Next em `apps/customer-web` e `apps/operations-web` consomem esta API.
+Plataforma web responsiva de delivery. O frontend é Next.js (`apps/customer-web` e `apps/operations-web`). O backend é um monólito modular NestJS, com worker BullMQ e PostgreSQL.
+
+A V1 não inclui aplicativo nativo. Cliente, restaurante, entregador e administrador SaaS usam o browser. O entregador opera pelo navegador do celular, em `/entregador`. React Native, Expo e apps Android ou iOS ficam como possibilidade futura. O recorte está no [roadmap](docs/product/roadmap.md).
 
 A API escuta em `http://localhost:4000`. O prefixo é `/api/v1`. Os aplicativos Next usam `API_URL=http://localhost:4000` e acrescentam o prefixo sozinhos.
 
@@ -28,4 +30,4 @@ Swagger, quando habilitado, fica em `http://localhost:4000/docs`. Saúde: `GET /
 
 Preços, taxa de entrega, desconto, mínimo e totais são recalculados no servidor. O cliente escolhe apenas o cenário do pagamento simulado (`APPROVED`, `DECLINED` ou `PENDING`). Um pagamento recusado não cria pedido. Checkout exige `Idempotency-Key`. E-mail precisa estar confirmado.
 
-Documentação: [arquitetura](docs/architecture.md), [regras](docs/business-rules.md), [eventos](docs/events.md), [permissões](docs/permissions.md), [testes](docs/testing.md), [deploy](docs/deploy.md).
+Documentação: [roadmap](docs/product/roadmap.md), [arquitetura](docs/architecture.md), [regras](docs/business-rules.md), [eventos](docs/events.md), [permissões](docs/permissions.md), [testes](docs/testing.md), [deploy](docs/deploy.md).

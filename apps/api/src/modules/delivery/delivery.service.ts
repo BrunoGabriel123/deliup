@@ -86,7 +86,7 @@ export class DeliveryService {
   }
 
   async decline(userId: string, id: string) {
-    const delivery = await this.owned(userId, id);
+    await this.owned(userId, id);
     await this.prisma.db.delivery.update({
       where: { id },
       data: { status: 'DECLINED', courierUserId: null },
@@ -96,8 +96,7 @@ export class DeliveryService {
   async pickup(userId: string, id: string) {
     const delivery = await this.owned(userId, id);
     const order = await this.loadOrder(delivery.orderId);
-    const next = order.fulfillmentStatus === 'DELIVERY_FAILED' ? 'OUT_FOR_DELIVERY' : 'OUT_FOR_DELIVERY';
-    await this.ordering.transition(order, next, 'courier', userId);
+    await this.ordering.transition(order, 'OUT_FOR_DELIVERY', 'courier', userId);
     await this.prisma.db.delivery.update({
       where: { id },
       data: { status: 'PICKED_UP', pickedUpAt: new Date() },

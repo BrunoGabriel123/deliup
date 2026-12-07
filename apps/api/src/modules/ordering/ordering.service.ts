@@ -687,7 +687,6 @@ export class OrderingService {
       takeRateBps: restaurant.plan?.takeRateBps ?? 0,
       fulfillmentMode: mode,
     });
-    const minimumMet = quote.subtotalCents >= restaurant.minOrderCents && !unavailable;
     return {
       restaurant,
       quote,

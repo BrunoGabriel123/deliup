@@ -595,15 +595,6 @@ interface ItemBody {
   modifiers?: Array<{ groupId?: string; optionId: string; quantity?: number }>;
 }
 
-interface QuoteBody {
-  restaurantId?: string;
-  fulfillment?: string;
-  fulfillmentMode?: string;
-  addressId?: string | null;
-  couponCode?: string | null;
-  items?: ItemBody[];
-}
-
 interface ProductBody {
   name: string;
   description?: string;

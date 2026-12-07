@@ -1,5 +1,7 @@
 # Arquitetura
 
+A V1 é web. `apps/customer-web` é a vitrine do cliente. `apps/operations-web` reúne restaurante, entregador e administrador. O entregador entra por `/entregador` no navegador do celular. Não há aplicativo React Native, Expo, Android ou iOS nesta fase; isso permanece possibilidade futura e usaria a mesma API. Ver [roadmap](product/roadmap.md) e [ADR 0008](adr/0008-canais-v1.md).
+
 O backend é um monólito modular. `apps/api` atende HTTP, WebSocket e a publicação opcional da outbox. `apps/worker` consome a mesma fila quando roda como processo separado. Não há dependência da API para o worker no sentido inverso: o worker importa `@deliup/api/jobs`.
 
 Regras puras ficam em `@deliup/domain`: dinheiro, preço, cupom, modificadores, horário, zona de CEP, máquina de estados e permissões. O domínio não importa Nest nem Prisma.
