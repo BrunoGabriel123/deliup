@@ -4,7 +4,6 @@ import {
   addressSchema,
   createOrderResponseSchema,
   quoteSchema,
-  type Address,
   type PaymentStatus,
   type Quote,
 } from "@deliup/contracts";
@@ -140,7 +139,7 @@ export function CheckoutScreen() {
               }}
             >
               <option value="">Selecione</option>
-              {list.map((address: Address) => (
+              {list.map((address) => (
                 <option key={address.id} value={address.id}>
                   {address.street}, {address.number} — {address.city}
                 </option>

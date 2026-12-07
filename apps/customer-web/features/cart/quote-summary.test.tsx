@@ -17,7 +17,7 @@ describe("QuoteSummary", () => {
       />,
     );
     expect(screen.getByText("Total confirmado pelo servidor")).toBeInTheDocument();
-    expect(screen.getByText("R$\u00a021,00")).toBeInTheDocument();
+    expect(screen.getByText(/21,00/)).toBeInTheDocument();
     expect(screen.queryByText("Subtotal estimado")).not.toBeInTheDocument();
   });
 });

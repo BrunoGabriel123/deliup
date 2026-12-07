@@ -21,6 +21,28 @@ export class CatalogService {
     @Inject(ENV) private readonly env: AppEnv,
   ) {}
 
+  async listFavorites(userId: string) {
+    const rows = await this.prisma.db.favorite.findMany({
+      where: { userId },
+      include: { restaurant: { include: { zones: { where: { active: true } }, schedules: true, specialDays: true } } },
+    });
+    return { items: rows.map((row) => this.summary(row.restaurant)) };
+  }
+
+  async addFavorite(userId: string, restaurantId: string) {
+    const restaurant = await this.prisma.db.restaurant.findFirst({ where: { id: restaurantId, status: 'ACTIVE' } });
+    if (!restaurant) throw new DomainError('NOT_FOUND', 'Restaurante não encontrado.');
+    await this.prisma.db.favorite.upsert({
+      where: { userId_restaurantId: { userId, restaurantId } },
+      update: {},
+      create: { userId, restaurantId },
+    });
+  }
+
+  async removeFavorite(userId: string, restaurantId: string) {
+    await this.prisma.db.favorite.deleteMany({ where: { userId, restaurantId } });
+  }
+
   async search(query: { q?: string; postalCode?: string; cursor?: string; limit?: number }) {
     const limit = Math.min(query.limit ?? 20, 50);
     const restaurants = await this.prisma.db.restaurant.findMany({
@@ -370,6 +392,30 @@ export class CatalogService {
         });
       }
     });
+  }
+
+  async zones(userId: string, restaurantId?: string) {
+    const { restaurant } = await this.identity.restaurantFromHeader(userId, restaurantId, 'restaurant.settings');
+    const items = await this.prisma.db.deliveryZone.findMany({ where: { restaurantId: restaurant.id } });
+    return { items };
+  }
+
+  async saveZone(
+    userId: string,
+    restaurantId: string | undefined,
+    input: { name: string; cepStart: string; cepEnd: string; feeCents: number; etaMinutes: number },
+    zoneId?: string,
+  ) {
+    const { restaurant } = await this.identity.restaurantFromHeader(userId, restaurantId, 'restaurant.settings');
+    const cepStart = normalizePostalCode(input.cepStart);
+    const cepEnd = normalizePostalCode(input.cepEnd);
+    if (cepEnd < cepStart) throw new DomainError('VALIDATION', 'Faixa de CEP inválida.');
+    const data = { name: input.name, cepStart, cepEnd, feeCents: input.feeCents, etaMinutes: input.etaMinutes, active: true };
+    if (zoneId) {
+      await this.prisma.db.deliveryZone.updateMany({ where: { id: zoneId, restaurantId: restaurant.id }, data });
+      return;
+    }
+    await this.prisma.db.deliveryZone.create({ data: { id: uuidv7(), restaurantId: restaurant.id, ...data } });
   }
 
   async setManual(userId: string, restaurantId: string | undefined, open: boolean) {

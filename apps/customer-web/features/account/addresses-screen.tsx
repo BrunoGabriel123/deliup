@@ -1,6 +1,6 @@
 "use client";
 
-import { addressInputSchema, addressSchema, type Address, type AddressInput } from "@deliup/contracts";
+import { addressInputSchema, addressSchema } from "@deliup/contracts";
 import { Button, ConfirmDialog, EmptyState, ErrorState, Field, Input } from "@deliup/ui";
 import { digitsOnly, maskCep } from "@deliup/utils";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -14,9 +14,20 @@ const listSchema = z.object({ items: z.array(addressSchema) });
 
 export function AddressesScreen() {
   const query = useQuery({ queryKey: ["addresses"], queryFn: () => apiFetch("/me/addresses", listSchema) });
-  const [editing, setEditing] = useState<Address | null>(null);
-  const [removing, setRemoving] = useState<Address | null>(null);
-  const form = useForm<AddressInput>({ resolver: zodResolver(addressInputSchema) });
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
+  const form = useForm({
+    resolver: zodResolver(addressInputSchema),
+    defaultValues: {
+      label: "Casa",
+      street: "",
+      number: "",
+      neighborhood: "",
+      city: "",
+      state: "",
+      postalCode: "",
+    },
+  });
 
   async function fillCep(value: string) {
     const digits = digitsOnly(value);
@@ -60,7 +71,7 @@ export function AddressesScreen() {
               {address.street}, {address.number} — {address.neighborhood}, {address.city}/{address.state}
             </p>
             <div className="mt-3 flex gap-2">
-              <Button type="button" variant="quiet" onClick={() => { setEditing(address); form.reset(address); }}>
+              <Button type="button" variant="quiet" onClick={() => { setEditingId(address.id); form.reset(address); }}>
                 Editar
               </Button>
               {!address.isPrimary ? (
@@ -68,7 +79,7 @@ export function AddressesScreen() {
                   Tornar principal
                 </Button>
               ) : null}
-              <Button type="button" variant="quiet" onClick={() => setRemoving(address)}>
+              <Button type="button" variant="quiet" onClick={() => setRemovingId(address.id)}>
                 Excluir
               </Button>
             </div>
@@ -78,14 +89,14 @@ export function AddressesScreen() {
       <form
         className="grid gap-3 rounded-[16px] bg-surface p-4 shadow-lift"
         onSubmit={form.handleSubmit(async (values) => {
-          if (editing) await apiSend(`/me/addresses/${editing.id}`, { method: "PATCH", body: values });
+          if (editingId) await apiSend(`/me/addresses/${editingId}`, { method: "PATCH", body: values });
           else await apiSend("/me/addresses", { method: "POST", body: values });
-          setEditing(null);
+          setEditingId(null);
           form.reset();
           await query.refetch();
         })}
       >
-        <h2 className="font-semibold">{editing ? "Editar endereço" : "Novo endereço"}</h2>
+        <h2 className="font-semibold">{editingId ? "Editar endereço" : "Novo endereço"}</h2>
         <Field label="CEP" htmlFor="postalCode" error={form.formState.errors.postalCode?.message} hint="O preenchimento automático não confirma se a loja entrega aí.">
           <Input id="postalCode" value={maskCep(form.watch("postalCode") ?? "")} onChange={(event) => void fillCep(event.target.value)} />
         </Field>
@@ -109,16 +120,16 @@ export function AddressesScreen() {
         </Button>
       </form>
       <ConfirmDialog
-        open={Boolean(removing)}
-        onOpenChange={(open) => !open && setRemoving(null)}
+        open={Boolean(removingId)}
+        onOpenChange={(open) => !open && setRemovingId(null)}
         title="Excluir endereço"
         description="O endereço deixa de aparecer no checkout."
         confirmLabel="Excluir endereço"
         destructive
         onConfirm={() => {
-          if (!removing) return;
-          void apiSend(`/me/addresses/${removing.id}`, { method: "DELETE" }).then(() => {
-            setRemoving(null);
+          if (!removingId) return;
+          void apiSend(`/me/addresses/${removingId}`, { method: "DELETE" }).then(() => {
+            setRemovingId(null);
             void query.refetch();
           });
         }}

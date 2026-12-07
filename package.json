@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "turbo run dev --filter=@deliup/api --filter=@deliup/worker",
+    "dev:web": "turbo run dev --filter=@deliup/customer-web --filter=@deliup/operations-web",
     "build": "turbo run build",
     "lint": "eslint .",
     "format": "prettier --write .",

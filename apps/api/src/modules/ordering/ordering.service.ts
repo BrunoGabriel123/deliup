@@ -439,7 +439,14 @@ export class OrderingService {
     return { items: orders.map((order) => this.present(order)), nextCursor: null };
   }
 
-  async merchantStatus(userId: string, restaurantId: string | undefined, orderId: string, status: string, reason?: string) {
+  async merchantStatus(
+    userId: string,
+    restaurantId: string | undefined,
+    orderId: string,
+    status: string,
+    reason?: string,
+    prepMinutes?: number,
+  ) {
     const { restaurant, membership } = await this.identity.restaurantFromHeader(userId, restaurantId, 'orders.read');
     const order = await this.prisma.db.order.findFirst({
       where: { id: orderId, restaurantId: restaurant.id },
@@ -449,7 +456,25 @@ export class OrderingService {
     const target = status.toUpperCase() as FulfillmentStatus;
     const actor = actorForMembership(membership.role);
     const mapped = target === 'REJECTED' && order.fulfillmentStatus !== 'AWAITING_CONFIRMATION' ? 'CANCELLED' : target;
+    if (prepMinutes && prepMinutes > 0) {
+      await this.prisma.db.order.update({ where: { id: order.id }, data: { estimatedMinutes: prepMinutes } });
+    }
     await this.transition(order, mapped, actor, userId, reason);
+  }
+
+  async reorder(userId: string, orderId: string) {
+    const order = await this.ownOrder(userId, orderId);
+    if (order.fulfillmentStatus !== 'DELIVERED') {
+      throw new DomainError('ORDER_INVALID_TRANSITION', 'Só pedidos entregues podem ser repetidos.');
+    }
+    await this.clearCart(userId);
+    for (const item of order.items) {
+      await this.addItem(userId, {
+        restaurantId: order.restaurantId,
+        item: { productId: item.productId, quantity: item.quantity, note: item.note ?? undefined },
+      });
+    }
+    return this.getCart(userId);
   }
 
   async listAll(restaurantId?: string) {

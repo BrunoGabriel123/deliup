@@ -203,7 +203,7 @@ export function OrderBoard() {
                   {fresh.includes(order.id) ? <span className="size-2 rounded-full bg-action-brand" aria-label="Pedido novo" /> : null}
                 </div>
                 <p>{order.customerName ?? "Cliente"}</p>
-                <p className="text-ink-soft">{formatDateTime(order.createdAt)}</p>
+                <p className="text-ink-soft">{formatDateTime(order.createdAt ?? "")}</p>
                 <Money cents={order.totalCents} />
                 <StatusBadge status={order.status} label={orderStatusLabel(order.status)} />
                 <div className="flex flex-wrap gap-2">

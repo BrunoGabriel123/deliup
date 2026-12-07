@@ -10,7 +10,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { io, type Socket } from "socket.io-client";
-import type { z } from "zod";
 import { apiFetch, apiSend } from "@/lib/api";
 
 const zOrders = z.object({ items: z.array(orderSchema), nextCursor: z.string().nullable().optional() });
@@ -195,7 +194,7 @@ function OrderGroup({ title, orders }: { title: string; orders: Order[] }) {
       {orders.map((order) => (
         <Link key={order.id} href={`/pedidos/${order.id}`} className="grid gap-1 rounded-[16px] bg-surface p-4 shadow-lift">
           <span className="font-semibold">{order.restaurantName}</span>
-          <span className="text-sm text-ink-soft">{formatDateTime(order.createdAt)}</span>
+          <span className="text-sm text-ink-soft">{formatDateTime(order.createdAt ?? "")}</span>
           <span className="flex items-center justify-between">
             <StatusBadge status={order.status} label={orderStatusLabel(order.status)} />
             <Money cents={order.totalCents} />
