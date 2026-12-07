@@ -1,0 +1,66 @@
+"use client";
+
+import { Button, Field, Input } from "@deliup/ui";
+import { digitsOnly, maskCep } from "@deliup/utils";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { saveDiscoveryLocation } from "@/server/location";
+
+export function AddressGate({ label }: { label?: string }) {
+  const router = useRouter();
+  const [cep, setCep] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  return (
+    <form
+      id="endereco"
+      className="grid max-w-xl gap-3"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        const digits = digitsOnly(cep);
+        if (digits.length !== 8) {
+          setError("Informe um CEP com 8 dígitos.");
+          return;
+        }
+        setPending(true);
+        setError(null);
+        let place = maskCep(digits);
+        try {
+          const response = await fetch(`https://viacep.com.br/ws/${digits}/json/`);
+          const data = (await response.json()) as { erro?: boolean; logradouro?: string; localidade?: string };
+          if (!data.erro && data.localidade) {
+            place = data.logradouro ? `${data.logradouro}, ${data.localidade}` : data.localidade;
+          }
+        } catch {
+          place = maskCep(digits);
+        }
+        const result = await saveDiscoveryLocation(digits, place);
+        setPending(false);
+        if (!result.ok) {
+          setError(result.message);
+          return;
+        }
+        router.refresh();
+      }}
+    >
+      <Field label="CEP de entrega" htmlFor="cep" hint="Usamos o CEP para achar lojas. A entrega só é confirmada no checkout." error={error ?? undefined}>
+        <Input
+          id="cep"
+          inputMode="numeric"
+          autoComplete="postal-code"
+          placeholder="00000-000"
+          value={cep}
+          onChange={(event) => setCep(maskCep(event.target.value))}
+          className="bg-white text-ink"
+        />
+      </Field>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" loading={pending}>
+          Ver restaurantes
+        </Button>
+        {label ? <p className="text-sm text-white/80">Buscando em {label}</p> : null}
+      </div>
+    </form>
+  );
+}

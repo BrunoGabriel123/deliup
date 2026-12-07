@@ -1,0 +1,4 @@
+{
+  "extends": "@deliup/config/tsconfig/react-library.json",
+  "include": ["src"]
+}
