@@ -3,6 +3,7 @@
 import type { MenuProduct } from "@deliup/contracts";
 import { Button, Field, Input, Money, Textarea } from "@deliup/ui";
 import { lineTotalCents, validateModifierSelection } from "@deliup/utils";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useCart } from "@/features/cart/store";
 
@@ -16,6 +17,7 @@ export function ProductConfigurator({
   closed: boolean;
 }) {
   const add = useCart((state) => state.add);
+  const router = useRouter();
   const [selected, setSelected] = useState<Record<string, string[]>>({});
   const [quantity, setQuantity] = useState(1);
   const [note, setNote] = useState("");
@@ -78,6 +80,7 @@ export function ProductConfigurator({
     }
     setError(null);
     setPendingReplace(false);
+    router.push("/carrinho");
   }
 
   return (

@@ -469,6 +469,7 @@ export class CatalogService {
     }
     const asset = await this.prisma.db.fileAsset.findUnique({ where: { id: assetId } });
     if (!asset) throw new DomainError('NOT_FOUND', 'Mídia não encontrada.');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     res.setHeader('Content-Type', asset.mime);
     createReadStream(join(this.env.STORAGE_LOCAL_DIR, asset.key)).pipe(res);
   }

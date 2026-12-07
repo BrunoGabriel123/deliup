@@ -25,7 +25,7 @@ export default async function HomePage() {
     const list = await serverFetch(
       `/restaurants?postalCode=${location.postalCode}`,
       restaurantListSchema,
-      { revalidate: 30 },
+      {},
     );
     const promotions = list.items.filter((item) => item.promotionLabel);
     return (

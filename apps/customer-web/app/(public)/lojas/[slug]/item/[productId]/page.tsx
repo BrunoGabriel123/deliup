@@ -12,7 +12,7 @@ type Props = { params: Promise<{ slug: string; productId: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug, productId } = await params;
   try {
-    const menu = await serverFetch(`/restaurants/${slug}/menu`, menuSchema, { revalidate: 60 });
+    const menu = await serverFetch(`/restaurants/${slug}/menu`, menuSchema, {});
     const product = menu.categories.flatMap((category) => category.products).find((item) => item.id === productId);
     return { title: product ? `${product.name} · ${menu.restaurant.name}` : "Produto" };
   } catch {
@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ProductPage({ params }: Props) {
   const { slug, productId } = await params;
   try {
-    const menu = await serverFetch(`/restaurants/${slug}/menu`, menuSchema, { revalidate: 60 });
+    const menu = await serverFetch(`/restaurants/${slug}/menu`, menuSchema, {});
     const product = menu.categories.flatMap((category) => category.products).find((item) => item.id === productId);
     if (!product) notFound();
     return (

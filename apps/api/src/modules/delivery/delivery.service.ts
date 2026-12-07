@@ -130,15 +130,46 @@ export class DeliveryService {
       include: { order: { include: { restaurant: true } }, courier: true },
       orderBy: { createdAt: 'desc' },
     });
-    return { items: deliveries.map((delivery) => this.present(delivery)) };
+    const covered = new Set(deliveries.map((delivery) => delivery.orderId));
+    const waiting = await this.prisma.db.order.findMany({
+      where: {
+        restaurantId: restaurant.id,
+        fulfillmentMode: 'DELIVERY',
+        fulfillmentStatus: { in: ['READY', 'DELIVERY_FAILED'] },
+        ...(covered.size > 0 ? { id: { notIn: [...covered] } } : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    const pickup = `${restaurant.street}, ${restaurant.number} - ${restaurant.city}`;
+    return {
+      items: [
+        ...waiting.map((order) => ({
+          id: order.id,
+          restaurantName: restaurant.name,
+          status: 'UNASSIGNED',
+          pickupAddress: pickup,
+          dropoffAddress: `${order.snapshotStreet}, ${order.snapshotNumber} - ${order.snapshotCity}`,
+          customerPhone: null,
+          courierName: null,
+          failureReason: null,
+        })),
+        ...deliveries.map((delivery) => this.present(delivery)),
+      ],
+    };
   }
 
   async assign(userId: string, restaurantId: string | undefined, deliveryOrOrderId: string, courierId: string) {
     const { restaurant } = await this.identity.restaurantFromHeader(userId, restaurantId, 'deliveries.assign');
-    const courierMembership = await this.prisma.db.membership.findFirst({
+    const byUser = await this.prisma.db.membership.findFirst({
       where: { userId: courierId, tenantId: restaurant.tenantId, role: 'COURIER', status: 'ACTIVE' },
     });
+    const courierMembership =
+      byUser ??
+      (await this.prisma.db.membership.findFirst({
+        where: { id: courierId, tenantId: restaurant.tenantId, role: 'COURIER', status: 'ACTIVE' },
+      }));
     if (!courierMembership) throw new DomainError('NOT_FOUND', 'Entregador não encontrado nesta loja.');
+    const courierUserId = courierMembership.userId;
     const existing = await this.prisma.db.delivery.findFirst({
       where: { OR: [{ id: deliveryOrOrderId }, { orderId: deliveryOrOrderId }], order: { restaurantId: restaurant.id } },
       include: { order: true },
@@ -152,11 +183,11 @@ export class DeliveryService {
     if (existing) {
       await this.prisma.db.delivery.update({
         where: { id: existing.id },
-        data: { courierUserId: courierId, status: 'ASSIGNED', assignedAt: new Date(), failureReason: null },
+        data: { courierUserId, status: 'ASSIGNED', assignedAt: new Date(), failureReason: null },
       });
     } else {
       await this.prisma.db.delivery.create({
-        data: { id: uuidv7(), orderId: order.id, courierUserId: courierId, status: 'ASSIGNED', assignedAt: new Date() },
+        data: { id: uuidv7(), orderId: order.id, courierUserId, status: 'ASSIGNED', assignedAt: new Date() },
       });
     }
     await this.prisma.db.outboxMessage.create({
@@ -170,7 +201,7 @@ export class DeliveryService {
           occurredAt: new Date().toISOString(),
           tenantId: restaurant.tenantId,
           version: 1,
-          data: { orderId: order.id, restaurantId: restaurant.id, customerId: order.customerId, courierUserId: courierId, fulfillmentStatus: order.fulfillmentStatus, paymentStatus: order.paymentStatus },
+          data: { orderId: order.id, restaurantId: restaurant.id, customerId: order.customerId, courierUserId, fulfillmentStatus: order.fulfillmentStatus, paymentStatus: order.paymentStatus },
         },
       },
     });

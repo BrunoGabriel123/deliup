@@ -39,7 +39,7 @@ export default async function SearchPage({
   if (cursor) query.set("cursor", cursor);
 
   try {
-    const list = await serverFetch(`/restaurants?${query.toString()}`, restaurantListSchema, { revalidate: 15 });
+    const list = await serverFetch(`/restaurants?${query.toString()}`, restaurantListSchema, {});
     return (
       <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8">
         <h1 className="text-[28px] font-semibold">Buscar</h1>

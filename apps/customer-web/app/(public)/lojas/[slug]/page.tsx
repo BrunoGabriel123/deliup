@@ -11,7 +11,7 @@ type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   try {
-    const menu = await serverFetch(`/restaurants/${slug}/menu`, menuSchema, { revalidate: 60 });
+    const menu = await serverFetch(`/restaurants/${slug}/menu`, menuSchema, {});
     return {
       title: menu.restaurant.name,
       description: menu.restaurant.description ?? `Cardápio de ${menu.restaurant.name} no Deliup.`,
@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function StorePage({ params }: Props) {
   const { slug } = await params;
   try {
-    const menu = await serverFetch(`/restaurants/${slug}/menu`, menuSchema, { revalidate: 60 });
+    const menu = await serverFetch(`/restaurants/${slug}/menu`, menuSchema, {});
     const jsonLd = {
       "@context": "https://schema.org",
       "@type": "Restaurant",
