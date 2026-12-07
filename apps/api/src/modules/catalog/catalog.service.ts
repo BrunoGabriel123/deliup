@@ -44,7 +44,7 @@ export class CatalogService {
   }
 
   async search(query: { q?: string; postalCode?: string; cursor?: string; limit?: number }) {
-    const limit = Math.min(query.limit ?? 20, 50);
+    const limit = Math.min(Math.max(query.limit ?? 24, 1), 100);
     const restaurants = await this.prisma.db.restaurant.findMany({
       where: {
         status: 'ACTIVE',
@@ -52,7 +52,7 @@ export class CatalogService {
       },
       include: { zones: { where: { active: true } }, schedules: true, specialDays: true },
       orderBy: { name: 'asc' },
-      take: 100,
+      take: 200,
     });
     const cep = query.postalCode ? normalizePostalCode(query.postalCode) : null;
     const filtered = restaurants.filter((restaurant) => {

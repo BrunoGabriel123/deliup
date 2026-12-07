@@ -23,7 +23,7 @@ export default async function HomePage() {
 
   try {
     const list = await serverFetch(
-      `/restaurants?postalCode=${location.postalCode}`,
+      `/restaurants?postalCode=${location.postalCode}&limit=100`,
       restaurantListSchema,
       {},
     );

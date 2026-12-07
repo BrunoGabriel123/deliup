@@ -1,9 +1,9 @@
 import { config as loadEnv } from 'dotenv';
-import { deflateSync } from 'node:zlib';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { createPrismaClient } from './index';
+import { EXTRA_SHOWCASE, MENU_ADDITIONS } from './seed-catalog';
 
 loadEnv({ path: resolve(process.cwd(), '../../.env') });
 loadEnv({ path: resolve(process.cwd(), '.env') });
@@ -160,12 +160,19 @@ async function main() {
     courierId: courier.id,
     stores,
   });
+  await seedCrowd(db, passwordHash, customer.id);
   await seedPhotos(db);
 
+  const [restaurantCount, productCount, orderCount, reviewCount] = await Promise.all([
+    db.restaurant.count(),
+    db.product.count({ where: { deletedAt: null } }),
+    db.order.count(),
+    db.review.count(),
+  ]);
   console.log('Semente de demonstração aplicada. Senha fictícia:', DEMO_PASSWORD);
   console.log('Admin:', admin.email);
   console.log('Cliente:', customer.email);
-  console.log('Lojas:', Object.values(stores).map((store) => store.slug).join(', '));
+  console.log(`Catálogo: ${restaurantCount} lojas, ${productCount} produtos, ${orderCount} pedidos, ${reviewCount} avaliações.`);
   await db.$disconnect();
 }
 
@@ -544,7 +551,7 @@ async function seedStorefront(
     'padaria-do-bairro': current.padaria,
     'pizzaria-da-esquina': current.pizzaria,
   };
-  for (const store of SHOWCASE) {
+  for (const store of [...SHOWCASE, ...EXTRA_SHOWCASE]) {
     let ownerId = knownOwners.get(store.ownerEmail);
     if (!ownerId) {
       const owner = await upsertUser(db, {
@@ -561,6 +568,20 @@ async function seedStorefront(
     let sort = 0;
     for (const category of store.categories) {
       if (sort === 0) await renamePlaceholderCategory(db, saved.id, category.name);
+      const savedCategory = await ensureCategory(db, saved, category.name, sort);
+      let productSort = 0;
+      for (const item of category.products) {
+        await ensureProduct(db, saved, savedCategory.id, item, productSort);
+        productSort += 1;
+      }
+      sort += 1;
+    }
+  }
+  for (const [slug, categories] of Object.entries(MENU_ADDITIONS)) {
+    const saved = stores[slug];
+    if (!saved) continue;
+    let sort = 10;
+    for (const category of categories) {
       const savedCategory = await ensureCategory(db, saved, category.name, sort);
       let productSort = 0;
       for (const item of category.products) {
@@ -853,7 +874,7 @@ async function placeDemoOrder(
     key: string;
     customerId: string;
     store: StoreRecord;
-    status: 'DELIVERED' | 'PREPARING' | 'OUT_FOR_DELIVERY' | 'CONFIRMED';
+    status: 'DELIVERED' | 'PREPARING' | 'READY' | 'OUT_FOR_DELIVERY' | 'CONFIRMED';
     productName: string;
     quantity: number;
     extraName?: string;
@@ -890,6 +911,7 @@ async function placeDemoOrder(
   const totalCents = subtotalCents + input.deliveryFeeCents;
   const createdAt = new Date(Date.now() - input.hoursAgo * 60 * 60 * 1000);
   const orderId = id();
+  const progress = { CONFIRMED: 1, PREPARING: 2, READY: 3, OUT_FOR_DELIVERY: 4, DELIVERED: 5 }[input.status];
   await db.order.create({
     data: {
       id: orderId,
@@ -908,10 +930,10 @@ async function placeDemoOrder(
       idempotencyKey: input.key,
       ...input.address,
       confirmedAt: createdAt,
-      preparingAt: input.status === 'PREPARING' || input.status === 'OUT_FOR_DELIVERY' || input.status === 'DELIVERED' ? createdAt : null,
-      readyAt: input.status === 'OUT_FOR_DELIVERY' || input.status === 'DELIVERED' ? createdAt : null,
-      outForDeliveryAt: input.status === 'OUT_FOR_DELIVERY' || input.status === 'DELIVERED' ? createdAt : null,
-      deliveredAt: input.status === 'DELIVERED' ? createdAt : null,
+      preparingAt: progress >= 2 ? createdAt : null,
+      readyAt: progress >= 3 ? createdAt : null,
+      outForDeliveryAt: progress >= 4 ? createdAt : null,
+      deliveredAt: progress >= 5 ? createdAt : null,
       createdAt,
       items: {
         create: lines.map((line) => ({
@@ -972,6 +994,328 @@ async function placeDemoOrder(
       },
     });
   }
+}
+
+const CROWD_CUSTOMERS = [
+  ['lucia.mendes@deliup.test', 'Lúcia Mendes'],
+  ['rafael.costa@deliup.test', 'Rafael Costa'],
+  ['camila.nunes@deliup.test', 'Camila Nunes'],
+  ['diego.alves@deliup.test', 'Diego Alves'],
+  ['fernanda.rocha@deliup.test', 'Fernanda Rocha'],
+  ['gustavo.pires@deliup.test', 'Gustavo Pires'],
+  ['helena.martins@deliup.test', 'Helena Martins'],
+  ['igor.santos@deliup.test', 'Igor Santos'],
+  ['julia.ferreira@deliup.test', 'Júlia Ferreira'],
+  ['marcos.oliveira@deliup.test', 'Marcos Oliveira'],
+  ['patricia.dias@deliup.test', 'Patrícia Dias'],
+  ['renato.gomes@deliup.test', 'Renato Gomes'],
+] as const;
+
+const REVIEW_COMMENTS = [
+  'Chegou quente e bem embalado.',
+  'Porção generosa, pediria de novo.',
+  'Sabor da casa, no ponto.',
+  'Entrega rápida e comida caprichada.',
+  'Bom custo, repetiria o pedido.',
+  'Foto do cardápio bate com o que chegou.',
+  'Tempero na medida e embalagem firme.',
+  'Atendimento da loja foi atencioso.',
+];
+
+async function seedCrowd(db: ReturnType<typeof createPrismaClient>, passwordHash: string, demoCustomerId: string) {
+  const customers = [];
+  for (const [email, name] of CROWD_CUSTOMERS) {
+    customers.push(await upsertUser(db, { email, name, passwordHash, status: 'ACTIVE' }));
+  }
+  const restaurants = await db.restaurant.findMany({
+    where: { status: 'ACTIVE' },
+    orderBy: { name: 'asc' },
+    include: { products: { where: { deletedAt: null, active: true }, orderBy: { sortOrder: 'asc' }, take: 3 } },
+  });
+  const address = {
+    snapshotStreet: 'Avenida Paulista',
+    snapshotNumber: '1578',
+    snapshotNeighborhood: 'Bela Vista',
+    snapshotCity: 'São Paulo',
+    snapshotState: 'SP',
+    snapshotPostalCode: '01310200',
+    snapshotReference: 'Portaria da frente',
+  };
+  const statuses = ['DELIVERED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'CONFIRMED'] as const;
+  let index = 0;
+  for (const restaurant of restaurants) {
+    const product = restaurant.products[0];
+    const extra = restaurant.products[1];
+    if (!product) continue;
+    const store = { id: restaurant.id, tenantId: restaurant.tenantId, slug: restaurant.slug };
+    const buyer = customers[index % customers.length]!;
+    const other = customers[(index + 5) % customers.length]!;
+    await placeDemoOrder(db, {
+      key: `seed-crowd-${restaurant.slug}-entregue`,
+      customerId: buyer.id,
+      store,
+      status: 'DELIVERED',
+      productName: product.name,
+      extraName: extra?.name,
+      quantity: 1,
+      deliveryFeeCents: 700,
+      hoursAgo: 6 + (index % 80),
+      review: { rating: index % 5 === 0 ? 4 : 5, comment: REVIEW_COMMENTS[index % REVIEW_COMMENTS.length]! },
+      address,
+    });
+    const status = statuses[index % statuses.length]!;
+    await placeDemoOrder(db, {
+      key: `seed-crowd-${restaurant.slug}-andamento`,
+      customerId: other.id,
+      store,
+      status,
+      productName: product.name,
+      quantity: 1 + (index % 2),
+      deliveryFeeCents: 700,
+      hoursAgo: status === 'DELIVERED' ? 30 + (index % 40) : 1,
+      review: status === 'DELIVERED' ? { rating: 5, comment: REVIEW_COMMENTS[(index + 3) % REVIEW_COMMENTS.length]! } : undefined,
+      address,
+    });
+    const coupon = await db.coupon.findFirst({ where: { restaurantId: restaurant.id, code: 'PRIMEIRA', deletedAt: null } });
+    if (!coupon) {
+      await db.coupon.create({
+        data: {
+          id: id(),
+          tenantId: restaurant.tenantId,
+          restaurantId: restaurant.id,
+          code: 'PRIMEIRA',
+          type: 'PERCENT',
+          percentBps: 1000,
+          startsAt: new Date('2020-01-01'),
+          endsAt: new Date('2035-01-01'),
+          maxPerCustomer: 1,
+          minSubtotalCents: 2000,
+          active: true,
+        },
+      });
+    }
+    if (index % 3 === 0) {
+      await db.favorite.upsert({
+        where: { userId_restaurantId: { userId: demoCustomerId, restaurantId: restaurant.id } },
+        update: {},
+        create: { userId: demoCustomerId, restaurantId: restaurant.id },
+      });
+    }
+    index += 1;
+  }
+  const all = await db.restaurant.findMany({ select: { id: true } });
+  for (const restaurant of all) {
+    const reviews = await db.review.findMany({ where: { restaurantId: restaurant.id, status: 'VISIBLE' } });
+    await db.restaurant.update({
+      where: { id: restaurant.id },
+      data: {
+        ratingSum: reviews.reduce((sum, review) => sum + review.rating, 0),
+        ratingCount: reviews.length,
+      },
+    });
+  }
+}
+
+const FOOD_FILES = [
+  'Açaí.jpg',
+  'Coxinha.jpg',
+  'Pão_de_queijo.jpg',
+  'Pastel.jpg',
+  'Feijoada_01.jpg',
+  'Brigadeiro.jpg',
+  'Brownie.jpg',
+  'Croissant_2.jpg',
+  'Yakisoba.jpg',
+  'Shawarma.jpg',
+  'Eq_it-na_pizza-margherita_sep2005_sml.jpg',
+  'Cheeseburger.jpg',
+  'Sushi_platter.jpg',
+  'Spaghetti_al_pomodoro.jpg',
+  'Lasagne.jpg',
+  'French_Fries.JPG',
+  'Tacos_de_carnitas.jpg',
+  'Fried-Chicken-Set.jpg',
+  'Shrimp_cocktail.jpg',
+  'Churrasco.jpg',
+  'Beef_fillet_steak_with_mushrooms.jpg',
+  'Rice_and_beans.jpg',
+  'A_small_cup_of_coffee.JPG',
+  'Orange_juice_1.jpg',
+  'Coca-Cola_glass_bottle.jpg',
+  'Waffle.jpg',
+  'Crêpe.jpg',
+  'Donut.jpg',
+  'Chicken_tikka_masala.jpg',
+  'Tomato_soup.jpg',
+  'Salad_platter.jpg',
+  'Icecream.jpg',
+  'Pound_layer_cake.jpg',
+  'Sandwich.jpg',
+  'Fresh_made_bread_05.jpg',
+] as const;
+
+const PHOTO_RULES: Array<{ keys: string[]; file: (typeof FOOD_FILES)[number] }> = [
+  { keys: ['açaí', 'acai'], file: 'Açaí.jpg' },
+  { keys: ['coxinha'], file: 'Coxinha.jpg' },
+  { keys: ['pão de queijo', 'pao de queijo'], file: 'Pão_de_queijo.jpg' },
+  { keys: ['pastel'], file: 'Pastel.jpg' },
+  { keys: ['feijoada'], file: 'Feijoada_01.jpg' },
+  { keys: ['brigadeiro'], file: 'Brigadeiro.jpg' },
+  { keys: ['brownie'], file: 'Brownie.jpg' },
+  { keys: ['croissant'], file: 'Croissant_2.jpg' },
+  { keys: ['yakisoba', 'lámen', 'lamen', 'ramen', 'guioza', 'sashimi', 'hot roll'], file: 'Yakisoba.jpg' },
+  { keys: ['shawarma', 'esfiha', 'kibe', 'homus'], file: 'Shawarma.jpg' },
+  { keys: ['falafel'], file: 'Shawarma.jpg' },
+  { keys: ['pizza', 'margherita', 'mussarela', 'calabresa', 'portuguesa'], file: 'Eq_it-na_pizza-margherita_sep2005_sml.jpg' },
+  { keys: ['smash', 'hambúrguer', 'hamburguer', 'burger', 'cheeseburger'], file: 'Cheeseburger.jpg' },
+  { keys: ['sushi', 'temaki', 'niguiri', 'combinado', 'sunomono'], file: 'Sushi_platter.jpg' },
+  { keys: ['lasanha', 'lasagne'], file: 'Lasagne.jpg' },
+  { keys: ['espaguete', 'bolonhesa', 'nhoque', 'macarrão', 'massa', 'bruschetta'], file: 'Spaghetti_al_pomodoro.jpg' },
+  { keys: ['batata', 'fritas', 'onion'], file: 'French_Fries.JPG' },
+  { keys: ['taco', 'nacho', 'burrito'], file: 'Tacos_de_carnitas.jpg' },
+  { keys: ['frango frito', 'frango crocante', 'balde de frango'], file: 'Fried-Chicken-Set.jpg' },
+  { keys: ['camarão', 'camarao', 'moqueca', 'peixe'], file: 'Shrimp_cocktail.jpg' },
+  { keys: ['bife', 'ancho', 'filé', 'file'], file: 'Beef_fillet_steak_with_mushrooms.jpg' },
+  { keys: ['churrasco', 'picanha', 'costela', 'espetinho', 'alcatra', 'torresmo'], file: 'Churrasco.jpg' },
+  { keys: ['arroz', 'feijão', 'feijao', 'marmita', 'bife acebolado'], file: 'Rice_and_beans.jpg' },
+  { keys: ['café', 'cafe', 'cappuccino', 'chocolate quente'], file: 'A_small_cup_of_coffee.JPG' },
+  { keys: ['suco', 'laranja', 'vitamina', 'água de coco', 'agua de coco', 'chá gelado', 'cha gelado'], file: 'Orange_juice_1.jpg' },
+  { keys: ['refrigerante', 'coca', 'água mineral', 'agua mineral', 'água com gás'], file: 'Coca-Cola_glass_bottle.jpg' },
+  { keys: ['waffle'], file: 'Waffle.jpg' },
+  { keys: ['crepe', 'panqueca'], file: 'Crêpe.jpg' },
+  { keys: ['donut', 'rosquinha', 'sonho'], file: 'Donut.jpg' },
+  { keys: ['curry', 'tikka', 'masala', 'naan', 'basmati'], file: 'Chicken_tikka_masala.jpg' },
+  { keys: ['sopa', 'caldo', 'missoshiro'], file: 'Tomato_soup.jpg' },
+  { keys: ['salada'], file: 'Salad_platter.jpg' },
+  { keys: ['sorvete', 'gelato', 'milk-shake', 'milk shake'], file: 'Icecream.jpg' },
+  { keys: ['bolo', 'torta', 'pudim', 'doce de leite'], file: 'Pound_layer_cake.jpg' },
+  { keys: ['pão francês', 'pao frances', 'padaria', 'torrada'], file: 'Fresh_made_bread_05.jpg' },
+  { keys: ['pão', 'pao', 'sanduíche', 'sanduiche', 'misto', 'wrap'], file: 'Sandwich.jpg' },
+];
+
+async function seedPhotos(db: ReturnType<typeof createPrismaClient>) {
+  const storageRoot = resolve(process.cwd(), '../../apps/api/var/storage');
+  const library = await loadFoodLibrary(resolve(process.cwd(), '../../apps/api/var/food-library'));
+  const restaurants = await db.restaurant.findMany({
+    include: { tenant: { include: { memberships: { where: { role: 'OWNER', status: 'ACTIVE' }, take: 1 } } } },
+  });
+  for (const restaurant of restaurants) {
+    const ownerId = restaurant.tenant.memberships[0]?.userId;
+    if (!ownerId || !restaurant.tenantId) continue;
+    const bytes = matchPhoto(library, `${restaurant.name} ${restaurant.description ?? ''}`) ?? library.get('Sandwich.jpg')!;
+    const assetId = await savePhoto(db, storageRoot, {
+      assetId: restaurant.coverAssetId,
+      tenantId: restaurant.tenantId,
+      ownerUserId: ownerId,
+      kind: 'COVER',
+      bytes,
+    });
+    if (assetId !== restaurant.coverAssetId) {
+      await db.restaurant.update({ where: { id: restaurant.id }, data: { coverAssetId: assetId } });
+    }
+  }
+  const products = await db.product.findMany({
+    where: { deletedAt: null },
+    include: { restaurant: { include: { tenant: { include: { memberships: { where: { role: 'OWNER', status: 'ACTIVE' }, take: 1 } } } } } },
+  });
+  for (const product of products) {
+    const ownerId = product.restaurant.tenant.memberships[0]?.userId;
+    if (!ownerId) continue;
+    const bytes =
+      matchPhoto(library, `${product.name} ${product.description}`) ??
+      matchPhoto(library, `${product.restaurant.name} ${product.restaurant.description ?? ''}`) ??
+      library.get('Sandwich.jpg') ??
+      library.values().next().value!;
+    const assetId = await savePhoto(db, storageRoot, {
+      assetId: product.imageAssetId,
+      tenantId: product.tenantId,
+      ownerUserId: ownerId,
+      kind: 'PRODUCT',
+      bytes,
+    });
+    if (assetId !== product.imageAssetId) {
+      await db.product.update({ where: { id: product.id }, data: { imageAssetId: assetId } });
+    }
+  }
+}
+
+async function loadFoodLibrary(cacheDir: string) {
+  await mkdir(cacheDir, { recursive: true });
+  const library = new Map<string, Buffer>();
+  for (const file of FOOD_FILES) {
+    const path = resolve(cacheDir, file.replace(/[^\w.\-]+/g, '_'));
+    try {
+      const cached = await readFile(path);
+      if (cached[0] === 0xff && cached[1] === 0xd8 && cached.length > 1000) {
+        library.set(file, cached);
+        continue;
+      }
+    } catch {
+      // cache miss
+    }
+    const url = `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=800`;
+    let response: Response | undefined;
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      response = await fetch(url, {
+        headers: { 'User-Agent': 'DeliupDemo/1.0 (local development seed)' },
+        redirect: 'follow',
+      });
+      if (response.ok) break;
+      if (response.status !== 429 && response.status !== 503) break;
+      await new Promise((resolveDelay) => setTimeout(resolveDelay, 1500 * (attempt + 1)));
+    }
+    if (!response?.ok) throw new Error(`Foto não baixou: ${file} (${response?.status ?? 'sem resposta'})`);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (bytes[0] !== 0xff || bytes[1] !== 0xd8) throw new Error(`Foto não é JPEG: ${file}`);
+    await writeFile(path, bytes);
+    library.set(file, bytes);
+  }
+  return library;
+}
+
+function matchPhoto(library: Map<string, Buffer>, label: string) {
+  const text = label.toLowerCase();
+  for (const rule of PHOTO_RULES) {
+    if (rule.keys.some((key) => text.includes(key))) return library.get(rule.file);
+  }
+  return undefined;
+}
+
+async function savePhoto(
+  db: ReturnType<typeof createPrismaClient>,
+  storageRoot: string,
+  input: { assetId: string | null; tenantId: string; ownerUserId: string; kind: 'COVER' | 'PRODUCT'; bytes: Buffer },
+) {
+  if (input.assetId) {
+    const asset = await db.fileAsset.findUnique({ where: { id: input.assetId } });
+    if (asset) {
+      const path = resolve(storageRoot, asset.key);
+      await mkdir(dirname(path), { recursive: true });
+      await writeFile(path, input.bytes);
+      await db.fileAsset.update({
+        where: { id: asset.id },
+        data: { mime: 'image/jpeg', sizeBytes: input.bytes.length },
+      });
+      return asset.id;
+    }
+  }
+  const assetId = id();
+  const key = `${input.tenantId}/${assetId}`;
+  const path = resolve(storageRoot, key);
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, input.bytes);
+  await db.fileAsset.create({
+    data: {
+      id: assetId,
+      tenantId: input.tenantId,
+      ownerUserId: input.ownerUserId,
+      kind: input.kind,
+      key,
+      mime: 'image/jpeg',
+      sizeBytes: input.bytes.length,
+    },
+  });
+  return assetId;
 }
 
 void main().catch((error: unknown) => {

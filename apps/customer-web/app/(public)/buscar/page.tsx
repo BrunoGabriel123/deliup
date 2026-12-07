@@ -32,7 +32,7 @@ export default async function SearchPage({
     );
   }
 
-  const query = new URLSearchParams({ postalCode: location.postalCode, ordem });
+  const query = new URLSearchParams({ postalCode: location.postalCode, ordem, limit: '100' });
   if (q) query.set("q", q);
   if (categoria) query.set("category", categoria);
   if (abertas) query.set("openNow", "true");

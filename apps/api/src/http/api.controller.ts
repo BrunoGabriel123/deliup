@@ -182,8 +182,14 @@ export class ApiController {
 
   @Public()
   @Get('restaurants')
-  restaurants(@Query('q') q?: string, @Query('postalCode') postalCode?: string, @Query('cursor') cursor?: string) {
-    return this.catalog.search({ q, postalCode, cursor });
+  restaurants(
+    @Query('q') q?: string,
+    @Query('postalCode') postalCode?: string,
+    @Query('cursor') cursor?: string,
+    @Query('limit') limit?: string,
+  ) {
+    const parsed = limit === undefined ? undefined : Number(limit);
+    return this.catalog.search({ q, postalCode, cursor, limit: Number.isFinite(parsed) ? parsed : undefined });
   }
 
   @Public()
