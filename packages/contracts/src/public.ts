@@ -191,8 +191,11 @@ export const createOrderResponseSchema = z.object({
 
 export const orderSchema = z.object({
   id: z.string(),
+  number: z.string().nullable().optional(),
   restaurantId: z.string(),
   restaurantName: z.string(),
+  customerName: z.string().nullable().optional(),
+  createdAt: z.string().optional(),
   status: z.string(),
   paymentStatus: z.string(),
   fulfillment: z.enum(['delivery', 'pickup']),
@@ -265,3 +268,116 @@ export const cartModifierSchema = z.object({
 });
 
 export type CartModifier = z.infer<typeof cartModifierSchema>;
+
+export const menuCategorySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string().nullable().optional(),
+  active: z.boolean().optional(),
+  productCount: z.number().int().optional(),
+});
+
+export const categoryWriteSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  description: z.string().trim().max(280).optional(),
+  active: z.boolean().optional(),
+});
+
+export const productWriteSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  description: z.string().trim().max(1000).optional(),
+  priceCents: z.number().int().nonnegative(),
+  categoryId: z.string().min(1),
+  available: z.boolean(),
+});
+
+export const couponSchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  type: z.enum(['percent', 'fixed']),
+  value: z.number(),
+  active: z.boolean(),
+  usedCount: z.number().int().optional(),
+});
+
+export const couponWriteSchema = z.object({
+  code: z.string().trim().min(2).max(40),
+  type: z.enum(['percent', 'fixed']),
+  value: z.number().positive(),
+  active: z.boolean().optional(),
+});
+
+export const scheduleSchema = z.object({
+  days: z.array(
+    z.object({
+      weekday: z.union([z.string(), z.number()]),
+      closed: z.boolean(),
+      intervals: z.array(z.object({ start: z.string(), end: z.string() })),
+    }),
+  ),
+});
+
+export const teamMemberSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string().optional(),
+  role: z.string(),
+  status: z.string(),
+});
+
+export const deliverySchema = z.object({
+  id: z.string(),
+  restaurantName: z.string(),
+  status: z.string(),
+  pickupAddress: z.string(),
+  dropoffAddress: z.string(),
+  customerPhone: z.string().nullable().optional(),
+  courierName: z.string().nullable().optional(),
+  failureReason: z.string().nullable().optional(),
+});
+
+export const analyticsOverviewSchema = z.object({
+  grossRevenueCents: z.number().int(),
+  ordersToday: z.number().int(),
+  ordersInProgress: z.number().int(),
+  averageTicketCents: z.number().int(),
+  cancellations: z.number().int(),
+  averagePrepMinutes: z.number().nullable(),
+  alerts: z.array(z.object({ id: z.string(), message: z.string() })),
+  series: z.array(z.object({ date: z.string(), valueCents: z.number().int().optional(), count: z.number().int().optional() })).optional(),
+  topProducts: z.array(z.object({ productId: z.string(), name: z.string(), quantity: z.number().int() })),
+});
+
+export const adminMetricsSchema = z.object({
+  restaurants: z.number().int(),
+  activeRestaurants: z.number().int(),
+  users: z.number().int(),
+  orders: z.number().int(),
+  grossRevenueCents: z.number().int(),
+  cancellations: z.number().int(),
+  growthPercent: z.number().nullable(),
+});
+
+export const adminRestaurantSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  slug: z.string().optional(),
+  status: z.string(),
+});
+
+export const adminUserSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string(),
+  roles: z.array(z.string()),
+  status: z.string(),
+});
+
+export const auditEventSchema = z.object({
+  id: z.string(),
+  occurredAt: z.string(),
+  actorName: z.string(),
+  action: z.string(),
+  before: z.unknown().nullable().optional(),
+  after: z.unknown().nullable().optional(),
+});

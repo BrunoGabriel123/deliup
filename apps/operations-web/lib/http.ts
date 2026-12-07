@@ -1,8 +1,8 @@
-import { apiErrorSchema } from "@deliup/contracts";
+import { API_PREFIX, apiErrorSchema } from "@deliup/contracts";
 import { userMessage } from "@deliup/utils";
 import type { ZodType } from "zod";
 
-export const API_URL = process.env.API_URL ?? "http://localhost:4000";
+export const API_URL = `${process.env.API_URL ?? "http://localhost:4000"}${API_PREFIX}`;
 export const SESSION_COOKIE = "deliup_session";
 export const REFRESH_COOKIE = "deliup_refresh";
 export const LOCATION_COOKIE = "deliup_location";

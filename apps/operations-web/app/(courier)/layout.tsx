@@ -4,7 +4,7 @@ import { CourierShell } from "@/features/shell/shells";
 
 export default async function CourierLayout({ children }: { children: React.ReactNode }) {
   const session = await requireArea("courier");
-  const areas = availableAreas(session.permissions);
+  const areas = availableAreas(session.permissions, session.isPlatformAdmin);
   return (
     <CourierShell session={session}>
       {areas.length > 1 ? (

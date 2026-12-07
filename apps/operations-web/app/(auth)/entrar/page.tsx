@@ -32,7 +32,7 @@ function LoginForm() {
         }
         const sessionResponse = await fetch("/api/auth/session");
         const session = meSchema.safeParse(await sessionResponse.json());
-        const home = session.success ? homeForPermissions(session.data.permissions) : "/acesso-negado";
+        const home = session.success ? homeForPermissions(session.data.permissions, session.data.isPlatformAdmin) : "/acesso-negado";
         const requested = params.get("returnTo");
         router.push(requested ? safeReturnTo(requested, home) : home);
         router.refresh();

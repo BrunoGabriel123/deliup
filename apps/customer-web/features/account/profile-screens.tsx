@@ -63,8 +63,8 @@ export function ProfileScreen() {
         <Field label="Senha atual" htmlFor="currentPassword" error={password.formState.errors.currentPassword?.message}>
           <Input id="currentPassword" type="password" {...password.register("currentPassword")} />
         </Field>
-        <Field label="Nova senha" htmlFor="nextPassword" error={password.formState.errors.nextPassword?.message}>
-          <Input id="nextPassword" type="password" {...password.register("nextPassword")} />
+        <Field label="Nova senha" htmlFor="password" error={password.formState.errors.password?.message}>
+          <Input id="password" type="password" autoComplete="new-password" {...password.register("password")} />
         </Field>
         <Button type="submit" loading={password.formState.isSubmitting}>
           Atualizar senha

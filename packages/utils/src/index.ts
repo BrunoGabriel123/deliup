@@ -117,11 +117,18 @@ export function canAddToCart(currentRestaurantId: string | null, nextRestaurantI
 export function validateModifierSelection(
   groups: Array<{ id: string; name: string; min: number; max: number }>,
   selected: Record<string, string[]>,
-): { ok: true } | { ok: false; groupId: string } {
+): { ok: true } | { ok: false; groupId: string; message: string } {
   for (const group of groups) {
     const count = selected[group.id]?.length ?? 0;
-    if (count < group.min || count > group.max) {
-      return { ok: false, groupId: group.id };
+    if (count < group.min) {
+      return {
+        ok: false,
+        groupId: group.id,
+        message: `Escolha pelo menos ${group.min} ${group.min === 1 ? 'opção' : 'opções'} em ${group.name}.`,
+      };
+    }
+    if (count > group.max) {
+      return { ok: false, groupId: group.id, message: `Escolha no máximo ${group.max} opções em ${group.name}.` };
     }
   }
   return { ok: true };
@@ -154,36 +161,31 @@ const PATH_PERMISSIONS: Array<{ prefix: string; permission: string }> = [
   { prefix: '/admin', permission: 'platform.read' },
 ];
 
-export function canAccessPath(pathname: string, permissions: string[]): boolean {
+function hasAny(granted: Set<string>, permissions: string[]): boolean {
+  return permissions.some((permission) => granted.has(permission));
+}
+
+export function canAccessPath(pathname: string, permissions: string[], isPlatformAdmin = false): boolean {
   const granted = new Set(permissions);
+  if (pathname.startsWith('/admin')) {
+    return isPlatformAdmin || hasAny(granted, ['platform.read', 'restaurants.moderate', 'users.moderate', 'audit.read']);
+  }
+  if (pathname.startsWith('/entregador')) {
+    return hasAny(granted, ['deliveries.self', 'deliveries.update', 'deliveries.offer']);
+  }
   const match = PATH_PERMISSIONS.find((rule) => pathname === rule.prefix || pathname.startsWith(`${rule.prefix}/`));
   if (!match) {
     return true;
   }
-  if (match.prefix === '/entregador' && (granted.has('deliveries.update') || granted.has('deliveries.offer'))) {
-    return true;
-  }
-  if (match.prefix === '/admin' && [...granted].some((permission) => permission.startsWith('platform.') || permission.endsWith('.moderate') || permission === 'audit.read')) {
-    return granted.has(match.permission) || granted.has('platform.read') || [...granted].some((permission) => permission.endsWith('.moderate') || permission === 'audit.read');
+  if (match.permission === 'reports.read') return hasAny(granted, ['reports.read', 'analytics.read']);
+  if (match.permission === 'schedule.write' || match.permission === 'settings.write') {
+    return hasAny(granted, ['schedule.write', 'settings.write', 'restaurant.settings']);
   }
   return granted.has(match.permission);
 }
 
-export function homeForPermissions(permissions: string[]): string {
-  const granted = new Set(permissions);
-  if (granted.has('platform.read')) {
-    return '/admin';
-  }
-  if (granted.has('reports.read')) {
-    return '/gestor/visao-geral';
-  }
-  if (granted.has('orders.read') || granted.has('orders.transition')) {
-    return '/gestor/pedidos';
-  }
-  if (granted.has('deliveries.update') || granted.has('deliveries.offer')) {
-    return '/entregador';
-  }
-  return '/';
+export function homeForPermissions(permissions: string[], isPlatformAdmin = false): string {
+  return availableAreas(permissions, isPlatformAdmin)[0]?.href ?? '/acesso-negado';
 }
 
 export interface AppArea {
@@ -192,34 +194,40 @@ export interface AppArea {
   label: string;
 }
 
-export function availableAreas(permissions: string[]): AppArea[] {
+export function availableAreas(permissions: string[], isPlatformAdmin = false): AppArea[] {
   const granted = new Set(permissions);
   const areas: AppArea[] = [];
-  if (granted.has('deliveries.update') || granted.has('deliveries.offer')) {
+  if (
+    hasAny(granted, [
+      'orders.read',
+      'orders.confirm',
+      'catalog.write',
+      'reports.read',
+      'analytics.read',
+      'team.manage',
+      'restaurant.settings',
+      'coupons.write',
+      'deliveries.assign',
+    ])
+  ) {
+    areas.push({
+      id: 'ops',
+      href: hasAny(granted, ['reports.read', 'analytics.read']) ? '/gestor/visao-geral' : '/gestor/pedidos',
+      label: 'Operação',
+    });
+  }
+  if (hasAny(granted, ['deliveries.self', 'deliveries.update', 'deliveries.offer'])) {
     areas.push({ id: 'courier', href: '/entregador', label: 'Entregas' });
   }
-  if (
-    granted.has('orders.read') ||
-    granted.has('catalog.write') ||
-    granted.has('reports.read') ||
-    granted.has('team.manage')
-  ) {
-    areas.push({ id: 'ops', href: '/gestor/pedidos', label: 'Restaurante' });
-  }
-  if (
-    granted.has('platform.read') ||
-    granted.has('restaurants.moderate') ||
-    granted.has('users.moderate') ||
-    granted.has('audit.read')
-  ) {
+  if (isPlatformAdmin || hasAny(granted, ['platform.read', 'restaurants.moderate', 'users.moderate', 'audit.read'])) {
     areas.push({ id: 'admin', href: '/admin', label: 'Plataforma' });
   }
   return areas;
 }
 
-export function safeReturnTo(value: string | null | undefined): string {
-  if (!value || !value.startsWith('/') || value.startsWith('//')) {
-    return '/';
+export function safeReturnTo(value: string | null | undefined, fallback = '/'): string {
+  if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes('\\') || value.includes('://')) {
+    return fallback;
   }
   return value;
 }
@@ -257,26 +265,32 @@ export function orderStatusLabel(status: string): string {
   return labels[status] ?? status;
 }
 
-export function boardColumnForStatus(status: string): 'new' | 'progress' | 'done' {
-  if (status === 'CREATED' || status === 'AWAITING_CONFIRMATION') {
-    return 'new';
-  }
-  if (status === 'DELIVERED' || status === 'REJECTED' || status === 'CANCELLED' || status === 'DELIVERY_FAILED') {
-    return 'done';
-  }
-  return 'progress';
+export type BoardColumnId = 'new' | 'confirmed' | 'preparing' | 'ready' | 'delivery' | 'done';
+export type OrderStatus =
+  | 'CREATED'
+  | 'AWAITING_CONFIRMATION'
+  | 'CONFIRMED'
+  | 'PREPARING'
+  | 'READY'
+  | 'OUT_FOR_DELIVERY'
+  | 'DELIVERED'
+  | 'REJECTED'
+  | 'CANCELLED'
+  | 'DELIVERY_FAILED';
+
+export function boardColumnForStatus(status: string): BoardColumnId {
+  if (status === 'CREATED' || status === 'AWAITING_CONFIRMATION') return 'new';
+  if (status === 'CONFIRMED') return 'confirmed';
+  if (status === 'PREPARING') return 'preparing';
+  if (status === 'READY') return 'ready';
+  if (status === 'OUT_FOR_DELIVERY') return 'delivery';
+  return 'done';
 }
 
-export function merchantOrderActions(status: string): string[] {
-  if (status === 'AWAITING_CONFIRMATION') {
-    return ['confirm', 'reject'];
-  }
-  if (status === 'CONFIRMED') {
-    return ['start', 'reject'];
-  }
-  if (status === 'PREPARING') {
-    return ['ready'];
-  }
+export function merchantOrderActions(status: string): Array<'accept' | 'reject' | 'start' | 'ready'> {
+  if (status === 'AWAITING_CONFIRMATION') return ['accept', 'reject'];
+  if (status === 'CONFIRMED') return ['start', 'reject'];
+  if (status === 'PREPARING') return ['ready'];
   return [];
 }
 

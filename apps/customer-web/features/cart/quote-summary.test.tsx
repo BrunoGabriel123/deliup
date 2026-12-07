@@ -13,7 +13,6 @@ describe("QuoteSummary", () => {
           deliveryFeeCents: 600,
           totalCents: 2100,
           minimumMet: true,
-          currency: "BRL",
         }}
       />,
     );

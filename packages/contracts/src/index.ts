@@ -114,3 +114,4 @@ export function userRoom(userId: string): string {
 export const API_PREFIX = '/api/v1';
 
 export * from './public';
+export * from './views';
