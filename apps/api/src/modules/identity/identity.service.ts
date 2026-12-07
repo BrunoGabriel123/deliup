@@ -369,9 +369,9 @@ export class IdentityService {
   }
 
   async listMembers(actorId: string, restaurantId: string) {
-    const restaurant = await this.restaurantForMember(actorId, restaurantId);
+    const scope = await this.restaurantForMember(actorId, restaurantId);
     const memberships = await this.prisma.db.membership.findMany({
-      where: { tenantId: restaurant.tenantId },
+      where: { tenantId: scope.restaurant.tenantId },
       include: { user: true },
     });
     return {

@@ -1,0 +1,9 @@
+{
+  "testEnvironment": "node",
+  "roots": ["<rootDir>/src"],
+  "testMatch": ["**/*.spec.ts"],
+  "passWithNoTests": true,
+  "transform": {
+    "^.+\\.ts$": ["@swc/jest"]
+  }
+}

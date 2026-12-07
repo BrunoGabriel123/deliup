@@ -21,6 +21,7 @@ import type { AppEnv } from '@deliup/config';
 import { DomainError, verifyWebhookSignature } from '@deliup/domain';
 import type { Request, Response } from 'express';
 import { AdminOnly, Public } from '../common/guards';
+import { LoginDto, QuoteDto, RegisterDto, ReviewDto, StatusDto } from './dto';
 import { ENV } from '../env.token';
 import { CatalogService } from '../modules/catalog/catalog.service';
 import { DeliveryService } from '../modules/delivery/delivery.service';
@@ -44,14 +45,14 @@ export class ApiController {
   @Public()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('auth/register')
-  register(@Body() body: { name: string; email: string; password: string }) {
+  register(@Body() body: RegisterDto) {
     return this.identity.register(body);
   }
 
   @Public()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('auth/login')
-  login(@Body() body: { email: string; password: string }, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+  login(@Body() body: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     return this.identity.login(body, req, res);
   }
 
@@ -238,12 +239,12 @@ export class ApiController {
   }
 
   @Post('checkout/quote')
-  quote(@Req() req: Request, @Body() body: QuoteBody) {
+  quote(@Req() req: Request, @Body() body: QuoteDto) {
     return this.ordering.quote(req.user!.id, body);
   }
 
   @Post('quotes')
-  quoteAlias(@Req() req: Request, @Body() body: QuoteBody) {
+  quoteAlias(@Req() req: Request, @Body() body: QuoteDto) {
     return this.ordering.quote(req.user!.id, body);
   }
 
@@ -251,9 +252,9 @@ export class ApiController {
   async place(
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
-    @Body() body: QuoteBody & { payment?: { method?: string; outcome?: string }; paymentMethod?: string },
+    @Body() body: QuoteDto,
     @Headers('idempotency-key') idempotencyKey?: string,
-  ) {
+  ): Promise<unknown> {
     const result = await this.ordering.place(req.user!.id, body, idempotencyKey);
     res.status(result.status);
     return result.body;
@@ -285,7 +286,7 @@ export class ApiController {
   }
 
   @Post('orders/:id/review')
-  review(@Req() req: Request, @Param('id') id: string, @Body() body: { rating: number; comment?: string }) {
+  review(@Req() req: Request, @Param('id') id: string, @Body() body: ReviewDto) {
     return this.platform.review(req.user!.id, id, body.rating, body.comment);
   }
 
@@ -397,7 +398,7 @@ export class ApiController {
   }
 
   @Patch('merchant/orders/:id/status')
-  merchantStatus(@Req() req: Request, @Param('id') id: string, @Body() body: { status: string; reason?: string; prepMinutes?: number }) {
+  merchantStatus(@Req() req: Request, @Param('id') id: string, @Body() body: StatusDto) {
     return this.ordering.merchantStatus(req.user!.id, restaurantHeader(req), id, body.status, body.reason, body.prepMinutes);
   }
 
@@ -533,7 +534,10 @@ export class ApiController {
 
   @AdminOnly()
   @Get('admin/audit')
-  audit() {
+  audit(): Promise<{
+    items: Array<{ id: string; occurredAt: string; actorName: string; action: string; before: null; after: unknown }>;
+    nextCursor: null;
+  }> {
     return this.platform.audit();
   }
 

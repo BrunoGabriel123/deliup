@@ -1,8 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { safeReturnTo } from "@deliup/utils";
-import { SESSION_COOKIE } from "@/lib/http";
 
-const PUBLIC_PREFIXES = ["/entrar", "/recuperar-senha", "/redefinir-senha", "/acesso-negado", "/sessao-expirada", "/api"];
+const SESSION_COOKIE = "deliup_session";
+const PUBLIC_PREFIXES = ["/entrar", "/recuperar-senha", "/redefinir-senha", "/acesso-negado", "/sessao-expirada", "/api", "/robots.txt"];
+
+function safeReturnTo(value: string) {
+  if (!value.startsWith("/") || value.startsWith("//") || value.includes("\\") || value.includes("://")) {
+    return "/gestor/pedidos";
+  }
+  return value;
+}
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -13,7 +19,7 @@ export function middleware(request: NextRequest) {
   const url = request.nextUrl.clone();
   url.pathname = "/entrar";
   url.search = "";
-  url.searchParams.set("returnTo", safeReturnTo(pathname, "/gestor/pedidos"));
+  url.searchParams.set("returnTo", safeReturnTo(pathname));
   return NextResponse.redirect(url);
 }
 

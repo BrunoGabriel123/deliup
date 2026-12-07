@@ -162,7 +162,11 @@ export class OrderingService {
     };
   }
 
-  async place(userId: string, body: QuoteBody & { payment?: { method?: string; outcome?: string }; paymentMethod?: string }, idempotencyKey: string | undefined) {
+  async place(
+    userId: string,
+    body: QuoteBody & { payment?: { method?: string; outcome?: string }; paymentMethod?: string },
+    idempotencyKey: string | undefined,
+  ): Promise<{ status: number; body: unknown }> {
     if (!idempotencyKey) throw new DomainError('IDEMPOTENCY_KEY_REQUIRED', 'Informe Idempotency-Key.');
     const requestHash = sha256(stableStringify(body));
     const path = '/api/v1/orders';
@@ -507,7 +511,7 @@ export class OrderingService {
       data: {
         fulfillmentStatus: to,
         version: { increment: 1 },
-        paymentStatus: refund ?? undefined,
+        paymentStatus: ledgerPayment(refund),
         cancelReason: to === 'CANCELLED' ? (reason ?? 'CANCELLED') : undefined,
         rejectReason: to === 'REJECTED' ? (reason ?? 'REJECTED') : undefined,
         ...(stamp ? { [stamp]: new Date() } : {}),
@@ -527,7 +531,10 @@ export class OrderingService {
         },
       });
       if (refund && order.payment) {
-        await tx.payment.update({ where: { id: order.payment.id }, data: { status: refund } });
+        const nextPayment = ledgerPayment(refund);
+        if (nextPayment) {
+          await tx.payment.update({ where: { id: order.payment.id }, data: { status: nextPayment } });
+        }
       }
       if ((to === 'CANCELLED' || to === 'REJECTED') && order.redemption) {
         await tx.couponRedemption.delete({ where: { id: order.redemption.id } });
@@ -811,10 +818,22 @@ export class OrderingService {
           tenantId,
           version: 1,
           data,
-        },
+        } as Prisma.InputJsonValue,
       },
     });
   }
+}
+
+function ledgerPayment(
+  status: string | null | undefined,
+): 'PENDING' | 'APPROVED' | 'DECLINED' | 'REFUNDED' | 'REFUND_PENDING' | undefined {
+  if (!status) return undefined;
+  const upper = status.toUpperCase();
+  if (upper === 'PENDING' || upper === 'APPROVED' || upper === 'DECLINED' || upper === 'REFUNDED' || upper === 'REFUND_PENDING') {
+    return upper;
+  }
+  if (upper === 'PROCESSING' || upper === 'FAILED') return 'PENDING';
+  return undefined;
 }
 
 function normalizeMode(value?: string): OrderFulfillmentMode {

@@ -6,5 +6,4 @@ export function createPrismaClient(databaseUrl: string): PrismaClient {
   return new PrismaClient({ adapter });
 }
 
-export { PrismaClient };
-export type { Prisma } from './generated/prisma/client';
+export { PrismaClient, Prisma } from './generated/prisma/client';

@@ -1,7 +1,8 @@
 generator client {
-  provider     = "prisma-client"
-  output       = "../src/generated/prisma"
-  moduleFormat = "cjs"
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  moduleFormat    = "cjs"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -332,6 +333,7 @@ model Category {
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   products     Product[]
 
+  @@unique([restaurantId, name], map: "category_name_active", where: raw("\"deletedAt\" IS NULL"))
   @@index([restaurantId, sortOrder])
 }
 
@@ -404,6 +406,7 @@ model Address {
   carts        Cart[]
 
   @@index([userId])
+  @@unique([userId], map: "address_one_primary", where: raw("\"isPrimary\" = true AND \"deletedAt\" IS NULL"))
 }
 
 model Cart {
@@ -464,7 +467,7 @@ model Coupon {
   carts             Cart[]
   redemptions       CouponRedemption[]
 
-  @@unique([restaurantId, code])
+  @@unique([restaurantId, code], map: "coupon_code_active", where: raw("\"deletedAt\" IS NULL"))
   @@index([restaurantId, active])
 }
 

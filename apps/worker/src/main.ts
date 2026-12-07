@@ -1,3 +1,4 @@
+import './load-root-env';
 import 'reflect-metadata';
 import { loadEnv } from '@deliup/config';
 import { createPrismaClient } from '@deliup/database';

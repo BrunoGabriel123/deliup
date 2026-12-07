@@ -1,8 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { safeReturnTo } from "@deliup/utils";
-import { SESSION_COOKIE } from "@/lib/http";
 
+const SESSION_COOKIE = "deliup_session";
 const PROTECTED = ["/checkout", "/pedidos", "/perfil", "/enderecos", "/favoritos"];
+
+function safeReturnTo(value: string) {
+  if (!value.startsWith("/") || value.startsWith("//") || value.includes("\\") || value.includes("://")) return "/";
+  return value;
+}
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;

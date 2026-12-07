@@ -1,6 +1,7 @@
 "use client";
 
-import { loginBodySchema, meSchema } from "@deliup/contracts";
+import { meSchema } from "@deliup/contracts";
+import { z } from "zod";
 import { Button, Field, Input, Logo } from "@deliup/ui";
 import { homeForPermissions, safeReturnTo, userMessage } from "@deliup/utils";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -8,13 +9,16 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { useForm } from "react-hook-form";
-import type { z } from "zod";
 
 function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const [formError, setFormError] = useState<string | null>(null);
-  const form = useForm<z.infer<typeof loginBodySchema>>({ resolver: zodResolver(loginBodySchema) });
+  const loginFormSchema = z.object({
+    email: z.string().trim().email("Informe um e-mail válido."),
+    password: z.string().min(1, "Informe a senha."),
+  });
+  const form = useForm<z.infer<typeof loginFormSchema>>({ resolver: zodResolver(loginFormSchema) });
   return (
     <form
       className="grid gap-4"

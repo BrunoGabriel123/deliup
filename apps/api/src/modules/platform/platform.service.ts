@@ -179,7 +179,10 @@ export class PlatformService {
     });
   }
 
-  async audit(tenantId?: string) {
+  async audit(tenantId?: string): Promise<{
+    items: Array<{ id: string; occurredAt: string; actorName: string; action: string; before: null; after: unknown }>;
+    nextCursor: null;
+  }> {
     const logs = await this.prisma.db.auditLog.findMany({
       where: tenantId ? { tenantId } : {},
       include: { actor: true },
@@ -193,7 +196,7 @@ export class PlatformService {
         actorName: log.actor?.name ?? 'sistema',
         action: log.action,
         before: null,
-        after: log.metadata,
+        after: log.metadata as unknown,
       })),
       nextCursor: null,
     };

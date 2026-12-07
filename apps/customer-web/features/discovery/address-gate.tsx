@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Field, Input } from "@deliup/ui";
+import { Button, Input } from "@deliup/ui";
 import { digitsOnly, maskCep } from "@deliup/utils";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -44,17 +44,28 @@ export function AddressGate({ label }: { label?: string }) {
         router.refresh();
       }}
     >
-      <Field label="CEP de entrega" htmlFor="cep" hint="Usamos o CEP para achar lojas. A entrega só é confirmada no checkout." error={error ?? undefined}>
-        <Input
-          id="cep"
-          inputMode="numeric"
-          autoComplete="postal-code"
-          placeholder="00000-000"
-          value={cep}
-          onChange={(event) => setCep(maskCep(event.target.value))}
-          className="bg-white text-ink"
-        />
-      </Field>
+      <label htmlFor="cep" className="text-sm font-semibold text-white">
+        CEP de entrega
+      </label>
+      <Input
+        id="cep"
+        inputMode="numeric"
+        autoComplete="postal-code"
+        placeholder="00000-000"
+        value={cep}
+        onChange={(event) => setCep(maskCep(event.target.value))}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? "cep-erro" : "cep-ajuda"}
+        className="bg-white text-ink"
+      />
+      {error ? (
+        <p id="cep-erro" className="text-sm font-medium text-red-100">
+          {error}
+        </p>
+      ) : null}
+      <p id="cep-ajuda" className="text-sm text-white/80">
+        Usamos o CEP para achar lojas. A entrega só é confirmada no checkout.
+      </p>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" loading={pending}>
           Ver restaurantes

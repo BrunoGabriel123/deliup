@@ -1,0 +1,9 @@
+{
+  "testEnvironment": "node",
+  "testMatch": ["<rootDir>/test/**/*.e2e.spec.ts"],
+  "testTimeout": 90000,
+  "maxWorkers": 1,
+  "transform": {
+    "^.+\\.ts$": ["@swc/jest"]
+  }
+}

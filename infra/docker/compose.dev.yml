@@ -1,0 +1,36 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: deliup-postgres
+    environment:
+      POSTGRES_USER: deliup
+      POSTGRES_PASSWORD: deliup
+      POSTGRES_DB: deliup
+    # 5432 is the system PostgreSQL on this machine. The container still
+    # listens on 5432 internally and is published on the host as 5434.
+    ports:
+      - "5434:5432"
+    volumes:
+      - deliup_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U deliup -d deliup"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    container_name: deliup-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - deliup_redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  deliup_postgres:
+  deliup_redis:
