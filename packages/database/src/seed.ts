@@ -1,5 +1,10 @@
-import { createPrismaClient } from './index';
+import { config as loadEnv } from 'dotenv';
+import { resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
+import { createPrismaClient } from './index';
+
+loadEnv({ path: resolve(process.cwd(), '../../.env') });
+loadEnv({ path: resolve(process.cwd(), '.env') });
 
 const DEMO_PASSWORD = 'Deliup-demo-2026';
 
@@ -149,7 +154,10 @@ async function restaurant(
   input: { slug: string; name: string; city: string; postalCode: string },
 ) {
   const existing = await db.restaurant.findUnique({ where: { slug: input.slug } });
-  if (existing) return existing;
+  if (existing) {
+    await ensureCityZone(db, existing.id);
+    return existing;
+  }
   const tenantId = id();
   const restaurantId = id();
   await db.tenant.create({ data: { id: tenantId, name: input.name } });
@@ -189,13 +197,29 @@ async function restaurant(
       id: id(),
       restaurantId,
       name: 'Cidade',
-      cepStart: '01000000',
-      cepEnd: '05999999',
+      cepStart: 1000000,
+      cepEnd: 5999999,
       feeCents: 500,
       etaMinutes: 40,
     },
   });
   return created;
+}
+
+async function ensureCityZone(db: ReturnType<typeof createPrismaClient>, restaurantId: string) {
+  const zone = await db.deliveryZone.findFirst({ where: { restaurantId, name: 'Cidade' } });
+  if (zone) return;
+  await db.deliveryZone.create({
+    data: {
+      id: id(),
+      restaurantId,
+      name: 'Cidade',
+      cepStart: 1_000_000,
+      cepEnd: 5_999_999,
+      feeCents: 500,
+      etaMinutes: 40,
+    },
+  });
 }
 
 async function membership(

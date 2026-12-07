@@ -195,6 +195,16 @@ export class MergeCartDto {
   items!: ItemDto[];
 }
 
+export class PaymentDto {
+  @IsOptional()
+  @IsString()
+  method?: string;
+
+  @IsOptional()
+  @IsIn(['APPROVED', 'DECLINED', 'PENDING', 'approved', 'declined', 'pending'])
+  outcome?: string;
+}
+
 export class QuoteDto {
   @IsOptional()
   @IsString()
@@ -230,16 +240,6 @@ export class QuoteDto {
   @ValidateNested()
   @Type(() => PaymentDto)
   payment?: PaymentDto;
-}
-
-export class PaymentDto {
-  @IsOptional()
-  @IsString()
-  method?: string;
-
-  @IsOptional()
-  @IsIn(['APPROVED', 'DECLINED', 'PENDING', 'approved', 'declined', 'pending'])
-  outcome?: string;
 }
 
 export class RestaurantDto {

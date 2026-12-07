@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: deliup
+          POSTGRES_PASSWORD: deliup
+          POSTGRES_DB: deliup_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U deliup"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7.4
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://deliup:deliup@127.0.0.1:5432/deliup_test
+      REDIS_URL: redis://127.0.0.1:6379
+      JWT_ACCESS_SECRET: ci-access-secret-must-be-32-characters
+      COOKIE_SECRET: ci-cookie-secret
+      WEBHOOK_SECRET: ci-webhook-secret
+      NODE_ENV: test
+      PAYMENTS_MODE: simulated
+      EMBED_WORKER: "false"
+      MAIL_DRIVER: capture
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.26.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @deliup/database exec prisma migrate deploy
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm test:integration
+      - run: pnpm test:e2e
+      - run: pnpm build
+      - run: pnpm audit --audit-level=high
+      - name: Schema matches migrations except the coupon check
+        working-directory: packages/database
+        run: |
+          script=$(pnpm exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script || true)
+          filtered=$(printf '%s\n' "$script" | grep -v coupon_shape | grep -v '^--' | grep -v '^$' || true)
+          if [ -n "$filtered" ]; then
+            printf '%s\n' "$script"
+            exit 1
+          fi

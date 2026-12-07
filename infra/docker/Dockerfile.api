@@ -1,10 +1,8 @@
 FROM node:24-bookworm-slim
 WORKDIR /app
 RUN corepack enable
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json ./
-COPY apps/api apps/api
-COPY packages packages
+COPY . .
 RUN pnpm install --frozen-lockfile
-RUN pnpm --filter @deliup/database generate && pnpm --filter @deliup/api build
+RUN pnpm --filter @deliup/database generate && pnpm --filter @deliup/config --filter @deliup/contracts --filter @deliup/utils --filter @deliup/domain --filter @deliup/database --filter @deliup/api build
 EXPOSE 4000
 CMD ["node", "apps/api/dist/main.js"]

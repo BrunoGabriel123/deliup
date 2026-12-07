@@ -13,9 +13,9 @@
     "build": "nest build",
     "start": "node dist/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "jest --config jest.unit.json --passWithNoTests",
-    "test:integration": "jest --config jest.integration.json --runInBand",
-    "test:e2e": "jest --config jest.e2e.json --runInBand"
+    "test": "NODE_OPTIONS='--experimental-vm-modules' jest --config jest.unit.json --passWithNoTests --forceExit",
+    "test:integration": "NODE_OPTIONS='--experimental-vm-modules' jest --config jest.integration.json --runInBand --forceExit",
+    "test:e2e": "NODE_OPTIONS='--experimental-vm-modules' jest --config jest.e2e.json --runInBand --forceExit"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.948.0",

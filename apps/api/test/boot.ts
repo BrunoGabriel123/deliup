@@ -21,7 +21,7 @@ export async function bootApp(): Promise<INestApplication> {
   process.env.APP_URL = 'http://localhost:4000';
   process.env.CORS_ORIGINS = 'http://localhost:3000';
   process.env.DATABASE_URL ??= 'postgresql://deliup@127.0.0.1:5433/deliup_test';
-  if (!redis) {
+  if (!process.env.REDIS_URL) {
     redis = await RedisMemoryServer.create();
     process.env.REDIS_URL = `redis://${await redis.getHost()}:${await redis.getPort()}`;
   }
